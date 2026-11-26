@@ -526,6 +526,8 @@ def upload_plugin_to_osgeo_with_token(
         The name of the package on the QGIS plugins website.
     token
         The token created on https://plugins.qgis.org
+    data
+        The data to be sent with the POST request, for example the list of skippable rules
     """
     post_url = f"{QGIS_PLUGINS_REPO_URL}/plugins/api/{package_name}/version/add/"
 
@@ -533,17 +535,16 @@ def upload_plugin_to_osgeo_with_token(
         "Authorization": f"Bearer {token}",
     }
 
+    if data is None:
+        data = {}
+
+    data["auto_approve_after_scan"] = "true"
+
     with open(archive, "rb") as file:
         try:
             logger.debug(f"Uploading the archive on {post_url}")
-            data = {
-                "auto_approve_after_scan": "true",
-            }
             response = requests.post(
                 post_url, files={"package": file}, data=data, headers=headers
-            )
-            response = requests.post(
-                post_url, files={"package": file}, headers=headers, data=data
             )
             response.raise_for_status()
             logger.debug(
