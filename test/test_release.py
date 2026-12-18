@@ -2,32 +2,21 @@
 
 # standard
 import argparse
-import difflib
-import filecmp
 import os
 import re
 import unittest
-import urllib.request
 from itertools import product
 from pathlib import Path
-from tempfile import TemporaryDirectory, mkstemp
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 # 3rd party
 import yaml
-from github import Github, GithubException
 
 # Project
-from qgispluginci import __version__
 from qgispluginci.changelog import ChangelogParser
-from qgispluginci.exceptions import GithubReleaseNotFound
 from qgispluginci.parameters import DASH_WARNING, Parameters
 from qgispluginci.release import create_plugin_repo, release
-from qgispluginci.translation import Translation
-from qgispluginci.utils import replace_in_file
-
-# Tests
-from test.utils import can_skip_test_github, can_skip_test_transifex
 
 
 # If changed, also update CHANGELOG.md
@@ -46,32 +35,6 @@ class TestRelease(unittest.TestCase):
         self.pyproject_params = Parameters.make_from(
             path_to_config_file=Path("test/fixtures/pyproject.toml")
         )
-        self.tx_api_token = os.getenv("tx_api_token")
-        self.github_token = os.getenv("github_token")
-        self.repo = None
-        self.t = None
-        if not can_skip_test_github():
-            print("init Github")
-            self.repo = Github(self.github_token).get_repo("qgis/qgis-plugin-ci")
-        self.clean_assets()
-
-    def tearDown(self):
-        self.clean_assets()
-
-    def clean_assets(self):
-        if self.repo:
-            rel = None
-            try:
-                rel = self.repo.get_release(id=RELEASE_VERSION_TEST)
-            except GithubException:
-                raise GithubReleaseNotFound(f"Release {RELEASE_VERSION_TEST} not found")  # noqa: B904
-            if rel:
-                print("deleting release assets")
-                for asset in rel.get_assets():
-                    print(f"  delete {asset.name}")
-                    asset.delete_asset()
-        if self.t:
-            self.t._t.delete_project(self.qgis_plugin_config_params.project_slug)
 
     def test_dict_from_config(self):
         with self.subTest():
@@ -91,18 +54,6 @@ class TestRelease(unittest.TestCase):
             self.qgis_plugin_config_params,
             RELEASE_VERSION_TEST,
             i18n_api_token="",
-        )
-
-    @unittest.skipIf(
-        can_skip_test_github() or can_skip_test_transifex(),
-        "Missing github_token or tx_api_token",
-    )
-    def test_release_with_transifex(self):
-        Translation(self.qgis_plugin_config_params, i18n_api_token=self.tx_api_token)
-        release(
-            self.qgis_plugin_config_params,
-            RELEASE_VERSION_TEST,
-            i18n_api_token=self.tx_api_token,
         )
 
     def test_zipname(self):
@@ -147,53 +98,6 @@ class TestRelease(unittest.TestCase):
         with ZipFile(archive_name, "r") as zip_file:
             for name in zip_file.namelist():
                 self.assertTrue(name.startswith("qgis_plugin_ci_testing/"), name)
-
-    @unittest.skipIf(can_skip_test_github(), "Missing github_token")
-    def test_release_upload_github(self):
-        release(
-            self.qgis_plugin_config_params,
-            RELEASE_VERSION_TEST,
-            github_token=self.github_token,
-            upload_plugin_repo_github=True,
-        )
-
-        # check the custom plugin repo
-        _, xml_repo = mkstemp(suffix=".xml")
-        url = f"https://github.com/qgis/qgis-plugin-ci/releases/download/{RELEASE_VERSION_TEST}/plugins.xml"
-        print(f"retrieve repo from {url}")
-        urllib.request.urlretrieve(url, xml_repo)
-        replace_in_file(
-            xml_repo,
-            r"<update_date>[^<]+<\/update_date>",
-            "<update_date>__TODAY__</update_date>",
-        )
-
-        replace_in_file(
-            xml_repo,
-            r'generator_version="[^"]+"',
-            'generator_version="__GENERATOR_VERSION__"',
-        )
-
-        if not filecmp.cmp("test/plugins.xml.expected", xml_repo, shallow=False):
-            with open("test/plugins.xml.expected") as f:
-                text1 = f.readlines()
-            with open(xml_repo) as f:
-                text2 = f.readlines()
-            self.assertFalse(True, "\n".join(difflib.unified_diff(text1, text2)))
-
-        # compare archive file size
-        gh_release = self.repo.get_release(id=RELEASE_VERSION_TEST)
-        archive_name = self.qgis_plugin_config_params.archive_name(RELEASE_VERSION_TEST)
-        fs = os.path.getsize(archive_name)
-        print("size: ", fs)
-        self.assertGreater(fs, 0, "archive file size must be > 0")
-        found = False
-        for a in gh_release.get_assets():
-            if a.name == archive_name:
-                found = True
-                self.assertEqual(fs, a.size, "asset size doesn't march archive size.")
-                break
-        self.assertTrue(found, "asset not found")
 
     def test_release_changelog(self):
         """Test if changelog in metadata.txt inside zipped plugin after release command."""

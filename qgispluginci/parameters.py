@@ -205,6 +205,21 @@ class Parameters:
         return cls(config_dict)
 
     def __init__(self, definition: dict[str, Any]):
+
+        # New parameters from version 3.0.0
+        # TODO It will be removed later
+        renamed_options = {
+            "transifex_project": "i18n_project",
+            "transifex_resource": "i18n_resource_name",
+            "pylupdate5_path": "pylupdate_path",
+        }
+        for old_name, new_name in renamed_options.items():
+            if old_name in definition:
+                logger.warning(
+                    f"The option '{old_name}' is not used anymore, "
+                    f"it has been renamed to '{new_name}' since version 3.0.0. This parameter has no effect."
+                )
+
         self.plugin_path = definition.get("plugin_path")
         self.changelog_path = definition.get("changelog_path", "CHANGELOG.md")
 
