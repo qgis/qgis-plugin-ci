@@ -18,6 +18,10 @@ in the `i18n` folder are updated too, even if their language is not in `translat
 like `pull-translation` does with the languages available in Transifex. It also sets the `language` and
 `sourcelanguage` attributes of the TS files, needed by Qt Linguist.
 
+The strings removed from the plugin are dropped from the TS file of the source language, but kept
+with their translation, as obsolete, in the TS files of the other languages. They can be reused in
+Qt Linguist when a string is slightly changed or restored, and they are not compiled into the QM files.
+
 ```bash
 # extract the strings from the plugin into the TS files, and compile them into QM files
 qgis-plugin-ci update-translation --compile

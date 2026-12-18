@@ -102,6 +102,39 @@ class TestLocalTranslation(unittest.TestCase):
             self.assertIn('language="es" sourcelanguage="en"', content)
             self.assertEqual("unchanged", other_ts_file.read_text())
 
+    def test_update_strings_obsolete(self):
+        """Obsolete strings are kept in the language TS files only."""
+        with TemporaryDirectory() as tmp_dir:
+            i18n_folder = Path(tmp_dir) / "i18n"
+            i18n_folder.mkdir()
+            translation = self.make_translation(i18n_folder)
+            resource = self.parameters.i18n_resource_name
+            lang = self.parameters.translation_languages[0]
+            source_ts_file = Path(translation.ts_file)
+            language_ts_file = i18n_folder / f"{resource}_{lang}.ts"
+            for ts_file in (source_ts_file, language_ts_file):
+                ts_file.write_text(
+                    '<?xml version="1.0" encoding="utf-8"?>\n'
+                    '<!DOCTYPE TS>\n<TS version="2.1">\n<context>\n'
+                    "<name>RemovedContext</name>\n<message>\n"
+                    "<source>a removed string</source>\n"
+                    "<translation>its translation</translation>\n"
+                    "</message>\n</context>\n</TS>\n"
+                )
+
+            translation.update_strings(all_languages=True)
+
+            content = source_ts_file.read_text()
+            self.assertIn("some UTF-8 translation", content)
+            self.assertNotIn("a removed string", content)
+
+            content = language_ts_file.read_text()
+            self.assertIn("some UTF-8 translation", content)
+            self.assertIn("a removed string", content)
+            self.assertIn(
+                '<translation type="vanished">its translation</translation>', content
+            )
+
     def test_set_ts_language(self):
         """The language is read from the file name, existing attributes are kept."""
         translation = Translation(self.parameters)

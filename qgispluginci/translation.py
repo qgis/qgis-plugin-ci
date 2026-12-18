@@ -72,7 +72,7 @@ class Translation:
             tx_config, self.update_strings, create_project
         )
 
-    def language_ts_files(self) -> list[str]:
+    def _language_ts_files(self) -> list[str]:
         """
         TS files of the translation languages and the existing TS files of the
         resource, even for languages not in `translation_languages`, as Transifex
@@ -103,11 +103,41 @@ class Translation:
             any existing TS file of the resource, is updated too, otherwise only
             the TS file of the source language.
         """
-        ts_files = [self.ts_file]
-        if all_languages:
-            ts_files += self.language_ts_files()
+        # The source TS file is a template without translations: its obsolete
+        # strings are dropped.
+        self._run_pylupdate([self.ts_file], no_obsolete=True)
 
-        cmd = [self.parameters.pylupdate_path, "--no-obsolete"]
+        output_ts_file = Path(self.ts_file)
+        ts_file_contents = output_ts_file.read_text()
+        # Since the source language sent to Transifex is English, and it has two plural forms,
+        # the produced output must have the `<numerusform />` tag twice.
+        ts_file_contents = ts_file_contents.replace(
+            "<numerusform></numerusform>",
+            "<numerusform></numerusform><numerusform></numerusform>",
+        )
+        output_ts_file.write_text(ts_file_contents)
+
+        if not all_languages:
+            return
+
+        # The obsolete strings of the language TS files are kept, with their
+        # translation, as "vanished": they can be reused in Qt Linguist if the
+        # source string is slightly changed, or restored.
+        # lrelease ignores them, they are not in the QM files.
+        language_ts_files = self._language_ts_files()
+        if not language_ts_files:
+            return
+        self._run_pylupdate(language_ts_files, no_obsolete=False)
+
+        # pylupdate does not set the language, it is needed by Qt Linguist
+        for ts_file in language_ts_files:
+            self.set_ts_language(Path(ts_file))
+
+    def _run_pylupdate(self, ts_files: list[str], no_obsolete: bool) -> None:
+        """Run pylupdate on the plugin folder, to update the given TS files."""
+        cmd = [self.parameters.pylupdate_path]
+        if no_obsolete:
+            cmd.append("--no-obsolete")
         for ts_file in map(Path, ts_files):
             # pylupdate6 creates the TS file, but refuses an existing empty one
             ts_file.parent.mkdir(parents=True, exist_ok=True)
@@ -128,27 +158,12 @@ class Translation:
             )
             sys.exit(1)
 
-        output_ts_file = Path(self.ts_file)
-        ts_file_contents = output_ts_file.read_text()
-        # Since the source language sent to Transifex is English and it has two plural forms, the produced output must have the `<numerusform />` tag twice.
-        ts_file_contents = ts_file_contents.replace(
-            "<numerusform></numerusform>",
-            "<numerusform></numerusform><numerusform></numerusform>",
-        )
-        output_ts_file.write_text(ts_file_contents)
-
         if output.returncode != 0:
             logger.error(
                 f"Translation failed: {output.stderr}", exc_info=TranslationFailed()
             )
             sys.exit(1)
-        else:
-            logger.info(f"Successfully run pylupdate: {output.stdout}")
-
-        # pylupdate does not set the language, it is needed by Qt Linguist
-        if all_languages:
-            for ts_file in self.language_ts_files():
-                self.set_ts_language(Path(ts_file))
+        logger.info(f"Successfully run pylupdate: {output.stdout}")
 
     def set_ts_language(self, ts_file: Path):
         """Set the language attributes of a TS file, from its name: <resource>_<lang>.ts"""
