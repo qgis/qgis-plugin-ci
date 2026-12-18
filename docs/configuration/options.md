@@ -40,6 +40,7 @@ QGIS-Plugin-CI is best served if you use these two conventions:
 | `repository_plugin_url` | no | Base URL for the custom plugins repository. Equivalent to and can be overridden by the `-u`/`--plugin-repo-url` CLI option. Typically, the GitHub/GitLab Pages base URL of your project. | `https://qgis.github.io/qgis-plugin-ci/` for this project. `https://oslandia.gitlab.io/qgis/oslandia/` for this plugin hosted on public GitLab instance. |
 | `repository_url_raw` | no | Base URL to the source code repository. | `https://raw.githubusercontent.com/qgis/qgis-plugin-ci` for a plugin hosted on Github; `https://gitlab.com/Oslandia/qgis/oslandia/-/raw/` for a plugin hosted on gitlab. |
 | `timezone` | no | The timezone for the plugin creation date. Defaults to: `UTC`. | `Europe/Paris` |
+| `skip_security_rules` | no | List of security rules to be skipped when uploading to plugins.qgis.org. | See [Skipping Security Rules](skip_security_rules.md)
 | `transifex_organization` | no | The organization name in Transifex. Defaults to: `github_organization_slug`. | `qgis` |
 | `translation_languages` | no | The languages the plugin is translated into. With `update-translation`, a TS file is created or updated for each language, the source language excluded, as well as the existing TS files. With `pull-translation`, the languages missing in Transifex are created. See [Translation](translation). Defaults to: an empty list. | `[fr, de]` |
 | `translation_source_language` | no | The source language for translations. Defaults to: `en`. | `en` |
