@@ -63,12 +63,14 @@ class Parameters:
         The organization name in Transifex
         Defaults to: the GitHub organization slug
 
-    transifex_project: str
-        The project on Transifex, which can be different from the one on GitHub.
+    i18n_project: str
+        The project on the translation platform (Transifex),
+        which can be different from the one on GitHub.
         Defaults to: the project_slug
 
-    transifex_resource: str
-        The resource name in transifex
+    i18n_resource_name: str
+        The resource name: used for the TS files names (``<i18n_resource_name>_<lang>.ts``)
+        It is also used as the resource in Transifex.
         Defaults to: the project_slug
 
     translation_source_language:
@@ -76,7 +78,12 @@ class Parameters:
         Defaults to: 'en'
 
     translation_languages:
-        List of languages.
+        List of the languages the plugin is translated into, e.g. ``[fr, de]``.
+        With ``update-translation``, a TS file ``<i18n_resource_name>_<lang>.ts`` is created
+        or updated for each language, the source language excluded. The existing TS files
+        are updated too, even for languages not in this list.
+        With ``pull-translation``, the languages missing in Transifex are created.
+        Defaults to: an empty list
 
     changelog_include:
         If the changelog must be added when releasing a version AND if there is a CHANGELOG.md file
@@ -105,7 +112,8 @@ class Parameters:
         Defaults to None.
 
     lrelease_path: str
-        The path of lrelease executable
+        The path of lrelease executable.
+        Defaults to `lrelease`.
 
     rcc_path: str
         The path of rcc executable, used to compile .qrc resources files.
@@ -113,6 +121,7 @@ class Parameters:
 
     pylupdate_path: str
         The path of pylupdate executable.
+        Defaults to `pylupdate6`.
 
     timezone: str
         The timezone for the plugin creation date. Defaults to: `UTC`.
@@ -233,10 +242,10 @@ class Parameters:
         self.translation_source_language = definition.get(
             "translation_source_language", "en"
         )
-        self.translation_languages = definition.get("translation_languages", {})
-        self.transifex_project = definition.get("transifex_project", self.project_slug)
-        self.transifex_resource = definition.get(
-            "transifex_resource", self.project_slug
+        self.translation_languages = definition.get("translation_languages", [])
+        self.i18n_project = definition.get("i18n_project", self.project_slug)
+        self.i18n_resource_name = definition.get(
+            "i18n_resource_name", self.project_slug
         )
 
         self.timezone = definition.get("timezone", "UTC")
