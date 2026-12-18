@@ -9,20 +9,34 @@ pip install 'qgis-plugin-ci[transifex]'
 This also installs PyQt, which provides `pylupdate`, used to extract the strings to translate.
 If needed, set its path with `pylupdate_path` in the configuration.
 
-```yaml
-jobs:
-  include:
-    - stage: push-translation
-      if: branch = main
-      script: qgis-plugin-ci push-translation ${TX_TOKEN}
+For instance, to push translations to Transifex, this GitHub Action can be used :
 
-    - stage: deploy
-      if: tag IS present
-      script:
-        - >
-          qgis-plugin-ci release ${TRAVIS_TAG}
-          --transifex-token ${TX_TOKEN}
-          --github-token ${GH_TOKEN}
-          --osgeo-username ${OSGEO_USERNAME}
-          --osgeo-password ${OSGEO_PASSWORD}
+```yaml
+name: Transifex
+
+on:
+  push:
+    paths:
+      - '**.py'
+      - '**.ui'
+
+jobs:
+  push:
+    name: Push to Transifex
+    runs-on: ubuntu-latest
+    if: github.repository == 'ORGANIZATION/REPOSITORY'
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: "3.15"
+
+    - name: Install Python requirements
+      run: pip install qgis-plugin-ci[transifex]
+
+    - name: Push to Transifex
+      run: qgis-plugin-ci push-translation ${{ secrets.TRANSIFEX_TOKEN }}
 ```
