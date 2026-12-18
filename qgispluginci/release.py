@@ -642,8 +642,9 @@ def release(
     release_version: str,
     release_tag: str | None = None,
     github_token: str | None = None,
+    compile_all_ts_files: bool = False,
     upload_plugin_repo_github: bool = False,
-    tx_api_token: str | None = None,
+    i18n_api_token: str | None = None,
     alternative_repo_url: str | None = None,
     qgis_token: str | None = None,
     osgeo_username: str | None = None,
@@ -667,12 +668,14 @@ def release(
         If not given, the release version will be used
     github_token
         The GitHub token
+    compile_all_ts_files:
+        If true, compile all TS files into QM files. It's done by default if a Transifex token is provided
     upload_plugin_repo_github
-        If true, a custom repo will be created as a release asset on Github and could later be used in QGIS as a custom plugin repository.
+        If true, a custom repo will be created as a release asset on GitHub and could later be used in QGIS as a custom plugin repository.
     plugin_repo_url
         If set, this URL will be used to create the ZIP URL in the XML file
-    tx_api_token
-        The Transifex token
+    i18n_api_token
+        The token of the translation platform (Transifex)
     alternative_repo_url
         URL of the endpoint to upload the plugin to
     qgis_token
@@ -703,9 +706,15 @@ def release(
 
     release_tag = release_tag or release_version
 
-    if tx_api_token:
-        tr = Translation(parameters, create_project=False, tx_api_token=tx_api_token)
-        tr.pull()
+    # If a Transifex token is given, it means we want to pull translations
+    pull_translations = bool(i18n_api_token)
+
+    if pull_translations or compile_all_ts_files:
+        tr = Translation(
+            parameters, create_project=False, i18n_api_token=i18n_api_token
+        )
+        if pull_translations:
+            tr.pull()
         tr.compile_strings()
 
     archive_name = parameters.archive_name(release_version)
@@ -724,7 +733,7 @@ def release(
         parameters,
         release_version,
         archive_name,
-        add_translations=bool(tx_api_token),
+        add_translations=pull_translations or compile_all_ts_files,
         allow_uncommitted_changes=allow_uncommitted_changes,
         is_prerelease=is_prerelease,
         disable_submodule_update=disable_submodule_update,

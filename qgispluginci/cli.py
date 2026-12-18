@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 import argparse
 import logging
-from html import parser
-from importlib.metadata import version
 
 from qgispluginci import __package_name__, __version__
 from qgispluginci.changelog import ChangelogParser
@@ -57,6 +55,11 @@ def make_parser() -> argparse.ArgumentParser:
     package_parser.add_argument(
         "--transifex-token",
         help="The Transifex API token. If specified translations will be pulled and compiled.",
+    )
+    package_parser.add_argument(
+        "--compile-all-ts",
+        action="store_true",
+        help="Will compile all TS files into QM files, True by default if a Transifex token is used.",
     )
     package_parser.add_argument(
         "-u",
@@ -115,6 +118,11 @@ def make_parser() -> argparse.ArgumentParser:
         help="The Transifex API token. If specified translations will be pulled and compiled.",
     )
     release_parser.add_argument(
+        "--compile-all-ts",
+        action="store_true",
+        help="Will compile all TS files into QM files, True by default if a Transifex token is used.",
+    )
+    release_parser.add_argument(
         "--github-token",
         help="The Github API token. If specified, the archive will be pushed to an already existing release.",
     )
@@ -171,6 +179,15 @@ def make_parser() -> argparse.ArgumentParser:
     )
     pull_tr_parser.add_argument("transifex_token", help="The Transifex API token")
     pull_tr_parser.add_argument(
+        "--compile", action="store_true", help="Will compile TS files into QM files"
+    )
+
+    # update-translation
+    update_tr_parser = subparsers.add_parser(
+        "update-translation",
+        help="Update TS files from the plugin sources, with pylupdate and PyQt",
+    )
+    update_tr_parser.add_argument(
         "--compile", action="store_true", help="Will compile TS files into QM files"
     )
 
@@ -239,7 +256,8 @@ def cli():
         release(
             parameters,
             release_version=args.release_version,
-            tx_api_token=args.transifex_token,
+            i18n_api_token=args.transifex_token,
+            compile_all_ts_files=args.compile_all_ts,
             allow_uncommitted_changes=args.allow_uncommitted_changes,
             plugin_repo_url=plugin_repo_url,
             plugin_repo_stylesheet=not args.no_repository_stylesheet,
@@ -253,7 +271,8 @@ def cli():
             parameters,
             release_version=args.release_version,
             release_tag=args.release_tag,
-            tx_api_token=args.transifex_token,
+            i18n_api_token=args.transifex_token,
+            compile_all_ts_files=args.compile_all_ts,
             github_token=args.github_token,
             upload_plugin_repo_github=args.create_plugin_repo,
             plugin_repo_stylesheet=not args.no_repository_stylesheet,
@@ -270,6 +289,13 @@ def cli():
     elif args.command == "pull-translation":
         t = Translation(parameters, args.transifex_token)
         t.pull()
+        if args.compile:
+            t.compile_strings()
+
+    # TRANSLATION UPDATE
+    elif args.command == "update-translation":
+        t = Translation(parameters)
+        t.update_strings(all_languages=True)
         if args.compile:
             t.compile_strings()
 

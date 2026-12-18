@@ -90,7 +90,7 @@ class TestRelease(unittest.TestCase):
         release(
             self.qgis_plugin_config_params,
             RELEASE_VERSION_TEST,
-            tx_api_token="",
+            i18n_api_token="",
         )
 
     @unittest.skipIf(
@@ -98,11 +98,11 @@ class TestRelease(unittest.TestCase):
         "Missing github_token or tx_api_token",
     )
     def test_release_with_transifex(self):
-        Translation(self.qgis_plugin_config_params, tx_api_token=self.tx_api_token)
+        Translation(self.qgis_plugin_config_params, i18n_api_token=self.tx_api_token)
         release(
             self.qgis_plugin_config_params,
             RELEASE_VERSION_TEST,
-            tx_api_token=self.tx_api_token,
+            i18n_api_token=self.tx_api_token,
         )
 
     def test_zipname(self):
