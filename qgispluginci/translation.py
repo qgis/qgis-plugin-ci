@@ -134,6 +134,8 @@ class Translation:
     def _run_pylupdate(self, ts_files: list[str], no_obsolete: bool) -> None:
         """Run pylupdate on the plugin folder, to update the given TS files."""
         cmd = [self.parameters.pylupdate_path]
+        if logger.isEnabledFor(logging.DEBUG):
+            cmd.append("--verbose")
         if no_obsolete:
             cmd.append("--no-obsolete")
         for ts_file in map(Path, ts_files):
@@ -144,6 +146,7 @@ class Translation:
             cmd += ["--ts", str(ts_file)]
         cmd.append(self.parameters.plugin_path)
 
+        logger.debug(f"Generating TS file(s): {' '.join(cmd)}")
         try:
             output = subprocess.run(cmd, capture_output=True, text=True)
         except FileNotFoundError:
@@ -193,6 +196,9 @@ class Translation:
         """
         cmd = [self.parameters.lrelease_path]
         cmd += sorted(str(file) for file in self.i18n_folder.glob("*.ts"))
+        if not logger.isEnabledFor(logging.DEBUG):
+            cmd.append("-silent")
+        logger.debug(f"Compiling TS into QM : {' '.join(cmd)}")
         output = subprocess.run(cmd, capture_output=True, text=True)
         if output.returncode != 0:
             logger.error(
