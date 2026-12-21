@@ -73,6 +73,10 @@ class Parameters:
         It is also used as the resource in Transifex.
         Defaults to: the project_slug
 
+    i18n_folder: str
+        The folder of the TS and QM files, relative to the plugin_path.
+        Defaults to: 'i18n'
+
     translation_source_language:
         The source language for translations.
         Defaults to: 'en'
@@ -266,6 +270,7 @@ class Parameters:
         self.i18n_resource_name = definition.get(
             "i18n_resource_name", self.project_slug
         )
+        self.i18n_folder = definition.get("i18n_folder", "i18n")
 
         self.timezone = definition.get("timezone", "UTC")
 
@@ -392,6 +397,11 @@ class Parameters:
             Take a look at https://en.wikipedia.org/wiki/Software_versioning#Semantic_versioning for a refresher."
         """
         )
+
+    @property
+    def i18n_path(self) -> Path:
+        """The folder of the TS and QM files, in the plugin folder."""
+        return Path(self.plugin_path) / self.i18n_folder
 
     def archive_name(self, release_version: str) -> str:
         """

@@ -29,6 +29,7 @@ QGIS-Plugin-CI is best served if you use these two conventions:
 | :--- | :------: | :---------- | :------ |
 | `create_date` | no | Plugin creation date. Used as `create_date` attribute in the custom `plugins.xml` repository. Defaults to build timestamp. | `1985-07-21` |
 | `github_organization_slug` | no | The *organization* slug on SCM host (e.g. GitHub) and translation platform (e.g. Transifex). | `qgis` |
+| `i18n_folder` | no | The folder of the TS and QM files, relative to `plugin_path`. Defaults to: `i18n`. | `resources/i18n` |
 | `i18n_project` | no | The project on the translation platform (Transifex), which can be different from the one on the SCM host. Defaults to: `project_slug`. | `qgis-plugin-ci` |
 | `i18n_resource_name` | no | The resource name, used for the TS files names (`<i18n_resource_name>_<lang>.ts`) and as the resource in Transifex. Defaults to: `project_slug`. | `qgis-plugin-ci` |
 | `lrelease_path` | no | The path of the `lrelease` executable, used to compile TS files into QM files. Defaults to: `lrelease`. | `/usr/lib/qt6/bin/lrelease` |
