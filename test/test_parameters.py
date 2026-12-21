@@ -39,6 +39,19 @@ class TestParameters(unittest.TestCase):
         self.assertEqual("CHANGELOG.md", parameters.changelog_path)
         self.assertIsNone(parameters.plugin_repo_url)
 
+    def test_i18n_folder_parameters(self):
+        """The folder of the TS and QM files, in the plugin folder."""
+        parameters = Parameters({"plugin_path": "qgis_plugin_CI_testing"})
+        self.assertEqual("i18n", parameters.i18n_folder)
+        self.assertEqual(Path("qgis_plugin_CI_testing/i18n"), parameters.i18n_path)
+
+        parameters = Parameters(
+            {"plugin_path": "qgis_plugin_CI_testing", "i18n_folder": "resources/i18n"}
+        )
+        self.assertEqual(
+            Path("qgis_plugin_CI_testing/resources/i18n"), parameters.i18n_path
+        )
+
     def test_plugin_repo_url_from_config(self):
         """--plugin-repo-url must be read from config file (repository_plugin_url)."""
         parameters = Parameters.make_from(

@@ -4,8 +4,10 @@
 
 Without any online translation platform, the TS files can be kept in the `i18n` folder of the plugin,
 named `<i18n_resource_name>_<lang>.ts`, one for each language in `translation_languages`.
+The folder can be changed with `i18n_folder`, relative to `plugin_path`.
 
 ```yaml
+i18n_folder: i18n  # default
 translation_source_language: en  # default
 translation_languages:
   - fr

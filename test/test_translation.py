@@ -2,9 +2,13 @@
 
 # standard library
 import logging
+import shutil
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+# 3rd party
+import yaml
 
 # project
 from qgispluginci.parameters import Parameters
@@ -134,6 +138,43 @@ class TestLocalTranslation(unittest.TestCase):
             self.assertIn(
                 '<translation type="vanished">its translation</translation>', content
             )
+
+    def test_i18n_folder(self):
+        """The TS and QM files are in the i18n_folder, relative to the plugin folder."""
+        with TemporaryDirectory() as tmp_dir:
+            plugin_path = Path(tmp_dir) / self.parameters.plugin_path
+            shutil.copytree(self.parameters.plugin_path, plugin_path)
+            definition = yaml.safe_load(
+                Path("test/fixtures/.qgis-plugin-ci").read_text()
+            )
+            definition["plugin_path"] = str(plugin_path)
+            definition["i18n_folder"] = "resources/i18n"
+            parameters = Parameters(definition)
+            translation = Translation(parameters)
+            i18n_folder = plugin_path / "resources" / "i18n"
+            self.assertEqual(i18n_folder, translation.i18n_folder)
+
+            translation.update_strings(all_languages=True)
+
+            resource = parameters.i18n_resource_name
+            self.assertEqual(
+                {
+                    f"{resource}_{lang}.ts"
+                    for lang in [
+                        parameters.translation_source_language,
+                        *parameters.translation_languages,
+                    ]
+                },
+                {f.name for f in i18n_folder.glob("*.ts")},
+            )
+            self.assertFalse(list((plugin_path / "i18n").glob("*.ts")))
+
+            if shutil.which(parameters.lrelease_path):
+                translation.compile_strings()
+                self.assertEqual(
+                    {f.with_suffix(".qm").name for f in i18n_folder.glob("*.ts")},
+                    {f.name for f in i18n_folder.glob("*.qm")},
+                )
 
     def test_set_ts_language(self):
         """The language is read from the file name, existing attributes are kept."""

@@ -1,4 +1,3 @@
-import glob
 import logging
 import re
 import subprocess
@@ -39,11 +38,10 @@ class Translation:
         """
         self.parameters = parameters
 
-        plugin_path = self.parameters.plugin_path
         tx = self.parameters.i18n_resource_name
         lang = self.parameters.translation_source_language
-        self.i18n_folder = Path(plugin_path) / "i18n"
-        self.ts_file = f"{plugin_path}/i18n/{tx}_{lang}.ts"
+        self.i18n_folder = self.parameters.i18n_path
+        self.ts_file = str(self.i18n_folder / f"{tx}_{lang}.ts")
 
         self.i18n_client = None
 
@@ -194,8 +192,7 @@ class Translation:
         Compile TS file into QM files
         """
         cmd = [self.parameters.lrelease_path]
-        for file in glob.glob(f"{self.parameters.plugin_path}/i18n/*.ts"):
-            cmd.append(file)
+        cmd += sorted(str(file) for file in self.i18n_folder.glob("*.ts"))
         output = subprocess.run(cmd, capture_output=True, text=True)
         if output.returncode != 0:
             logger.error(
@@ -223,7 +220,9 @@ class Translation:
                 )
                 existing_langs.append(lang)
         for lang in existing_langs:
-            ts_file = f"{self.parameters.plugin_path}/i18n/{self.parameters.i18n_resource_name}_{lang}.ts"
+            ts_file = str(
+                self.i18n_folder / f"{self.parameters.i18n_resource_name}_{lang}.ts"
+            )
             logger.debug(f"Downloading translation file: {ts_file}")
             self.i18n_client.get_translation(
                 language_code=lang,

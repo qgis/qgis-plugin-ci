@@ -212,7 +212,7 @@ def create_archive(
     if add_translations:
         with tarfile.open(top_tar_file, mode="a") as tt:
             logger.debug("Adding translations")
-            for file in glob(f"{parameters.plugin_path}/i18n/*.qm"):
+            for file in sorted(glob(f"{parameters.i18n_path}/*.qm")):
                 logger.debug(f"  adding translation: {os.path.basename(file)}")
                 # https://stackoverflow.com/a/48462950/1548052
                 tt.add(file)
