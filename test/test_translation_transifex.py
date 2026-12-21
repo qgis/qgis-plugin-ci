@@ -13,7 +13,7 @@ from qgispluginci.parameters import Parameters
 from qgispluginci.translation import Translation
 
 # Tests
-from .utils import can_skip_test_transifex
+from .utils import can_skip_test_transifex, remove_translation_files
 
 
 # Logging
@@ -40,6 +40,7 @@ class TestTranslation(unittest.TestCase):
         self.t = Translation(self.parameters, i18n_api_token=self.tx_api_token)
 
     def tearDown(self):
+        remove_translation_files(self.parameters)
         self.t.i18n_client.delete_project()
         """
         try:

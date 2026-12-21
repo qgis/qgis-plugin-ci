@@ -21,7 +21,11 @@ from qgispluginci.utils import replace_in_file
 
 # Tests
 from test.test_release import RELEASE_VERSION_TEST
-from test.utils import can_skip_test_github, can_skip_test_transifex
+from test.utils import (
+    can_skip_test_github,
+    can_skip_test_transifex,
+    remove_translation_files,
+)
 
 
 @unittest.skipIf(can_skip_test_github(), "Missing github_token")
@@ -38,6 +42,7 @@ class TestReleaseGithub(unittest.TestCase):
         self.clean_assets()
 
     def tearDown(self):
+        remove_translation_files(self.qgis_plugin_config_params)
         self.clean_assets()
 
     def clean_assets(self):

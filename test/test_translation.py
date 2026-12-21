@@ -14,6 +14,9 @@ import yaml
 from qgispluginci.parameters import Parameters
 from qgispluginci.translation import Translation
 
+# Tests
+from test.utils import remove_translation_files
+
 
 # Logging
 logger = logging.getLogger(__name__)
@@ -143,6 +146,8 @@ class TestLocalTranslation(unittest.TestCase):
         """The TS and QM files are in the i18n_folder, relative to the plugin folder."""
         with TemporaryDirectory() as tmp_dir:
             plugin_path = Path(tmp_dir) / self.parameters.plugin_path
+            # without the TS files written in the plugin by other tests, like Transifex ones
+            remove_translation_files(self.parameters)
             shutil.copytree(self.parameters.plugin_path, plugin_path)
             definition = yaml.safe_load(
                 Path("test/fixtures/.qgis-plugin-ci").read_text()
@@ -167,7 +172,7 @@ class TestLocalTranslation(unittest.TestCase):
                 },
                 {f.name for f in i18n_folder.glob("*.ts")},
             )
-            self.assertFalse(list((plugin_path / "i18n").glob("*.ts")))
+            self.assertFalse((plugin_path / "i18n").exists())
 
             if shutil.which(parameters.lrelease_path):
                 translation.compile_strings()
