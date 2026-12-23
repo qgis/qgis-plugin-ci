@@ -4,9 +4,25 @@ import logging
 
 from qgispluginci import __package_name__, __version__
 from qgispluginci.changelog import ChangelogParser
+from qgispluginci.exceptions import TranslationTokenError
 from qgispluginci.parameters import Parameters
 from qgispluginci.release import release
 from qgispluginci.translation import Translation
+from qgispluginci.translation_clients.baseclient import (
+    I18nPlatform,
+    platform_from_tokens,
+)
+
+
+def add_translation_tokens(parser: argparse.ArgumentParser, help_suffix: str = ""):
+    """Transifex or Weblate token: the translation platform depends on the token given."""
+    if help_suffix:
+        help_suffix = f" {help_suffix}"
+
+    parser.add_argument(
+        "--transifex-token", help=f"The Transifex API token.{help_suffix}"
+    )
+    parser.add_argument("--weblate-token", help=f"The Weblate API token.{help_suffix}")
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -52,14 +68,14 @@ def make_parser() -> argparse.ArgumentParser:
         "package", help="creates an archive of the plugin"
     )
     package_parser.add_argument("release_version", help="The version to be released")
-    package_parser.add_argument(
-        "--transifex-token",
-        help="The Transifex API token. If specified translations will be pulled and compiled.",
+    add_translation_tokens(
+        package_parser,
+        "If specified translations will be pulled and compiled.",
     )
     package_parser.add_argument(
         "--compile-all-ts",
         action="store_true",
-        help="Will compile all TS files into QM files, True by default if a Transifex token is used.",
+        help="Will compile all TS files into QM files, True by default if a Transifex or Weblate token is used.",
     )
     package_parser.add_argument(
         "-u",
@@ -113,14 +129,14 @@ def make_parser() -> argparse.ArgumentParser:
         "--release-tag",
         help="The release tag, if different from the version (e.g. vx.y.z).",
     )
-    release_parser.add_argument(
-        "--transifex-token",
-        help="The Transifex API token. If specified translations will be pulled and compiled.",
+    add_translation_tokens(
+        release_parser,
+        "If specified translations will be pulled and compiled.",
     )
     release_parser.add_argument(
         "--compile-all-ts",
         action="store_true",
-        help="Will compile all TS files into QM files, True by default if a Transifex token is used.",
+        help="Will compile all TS files into QM files, True by default if a Transifex or Weblate token is used",
     )
     release_parser.add_argument(
         "--github-token",
@@ -175,9 +191,9 @@ def make_parser() -> argparse.ArgumentParser:
 
     # pull-translation
     pull_tr_parser = subparsers.add_parser(
-        "pull-translation", help="pull translations from Transifex"
+        "pull-translation", help="pull translations from Transifex or Weblate"
     )
-    pull_tr_parser.add_argument("transifex_token", help="The Transifex API token")
+    add_translation_tokens(pull_tr_parser)
     pull_tr_parser.add_argument(
         "--compile", action="store_true", help="Will compile TS files into QM files"
     )
@@ -195,9 +211,36 @@ def make_parser() -> argparse.ArgumentParser:
     push_tr_parser = subparsers.add_parser(
         "push-translation", help="update strings and push translations"
     )
-    push_tr_parser.add_argument("transifex_token", help="The Transifex API token")
+    add_translation_tokens(push_tr_parser)
 
     return parser
+
+
+def i18n_token(
+    args_parser: argparse.ArgumentParser,
+    args: argparse.Namespace,
+) -> tuple[str | None, I18nPlatform]:
+    """The translation platform token and the platform, from the token given."""
+    try:
+        return platform_from_tokens(args.transifex_token, args.weblate_token)
+    except TranslationTokenError as error:
+        args_parser.error(f"{args.command}: {error}")
+
+
+def translation_from_tokens(
+    args_parser: argparse.ArgumentParser,
+    parameters: Parameters,
+    args: argparse.Namespace,
+) -> Translation:
+    """Translation with the Transifex or Weblate client, one token is required."""
+    try:
+        return Translation.from_tokens(
+            parameters,
+            transifex_token=args.transifex_token,
+            weblate_token=args.weblate_token,
+        )
+    except TranslationTokenError as error:
+        args_parser.error(f"{args.command}: {error}")
 
 
 def cli():
@@ -251,12 +294,14 @@ def cli():
 
     # PACKAGE
     if args.command == "package":
+        i18n_api_token, i18n_platform = i18n_token(args_parser, args)
         # repo url from CLI option or from config file
         plugin_repo_url = args.plugin_repo_url or parameters.plugin_repo_url
         release(
             parameters,
             release_version=args.release_version,
-            i18n_api_token=args.transifex_token,
+            i18n_api_token=i18n_api_token,
+            i18n_platform=i18n_platform,
             compile_all_ts_files=args.compile_all_ts,
             allow_uncommitted_changes=args.allow_uncommitted_changes,
             plugin_repo_url=plugin_repo_url,
@@ -267,13 +312,15 @@ def cli():
 
     # RELEASE
     elif args.command == "release":
+        i18n_api_token, i18n_platform = i18n_token(args_parser, args)
         release(
             parameters,
             release_version=args.release_version,
             release_tag=args.release_tag,
-            i18n_api_token=args.transifex_token,
-            compile_all_ts_files=args.compile_all_ts,
+            i18n_api_token=i18n_api_token,
+            i18n_platform=i18n_platform,
             github_token=args.github_token,
+            compile_all_ts_files=args.compile_all_ts,
             upload_plugin_repo_github=args.create_plugin_repo,
             plugin_repo_stylesheet=not args.no_repository_stylesheet,
             alternative_repo_url=args.alternative_repo_url,
@@ -287,7 +334,7 @@ def cli():
 
     # TRANSLATION PULL
     elif args.command == "pull-translation":
-        t = Translation(parameters, args.transifex_token)
+        t = translation_from_tokens(args_parser, parameters, args)
         t.pull()
         if args.compile:
             t.compile_strings()
@@ -301,7 +348,7 @@ def cli():
 
     # TRANSLATION PUSH
     elif args.command == "push-translation":
-        t = Translation(parameters, args.transifex_token)
+        t = translation_from_tokens(args_parser, parameters, args)
         t.update_strings()
         t.push()
 

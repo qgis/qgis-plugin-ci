@@ -64,9 +64,15 @@ class Parameters:
         Defaults to: the GitHub organization slug
 
     i18n_project: str
-        The project on the translation platform (Transifex),
+        The project on the translation platform (Transifex or Weblate),
         which can be different from the one on GitHub.
+        On Weblate, it is ``<project>/<component>``, like wlc.
+        Without a component, the component has the same slug as the project.
         Defaults to: the project_slug
+
+    weblate_url: str
+        The Weblate API URL.
+        Defaults to: https://hosted.weblate.org/api/
 
     i18n_resource_name: str
         The resource name: used for the TS files names (``<i18n_resource_name>_<lang>.ts``)
@@ -267,6 +273,9 @@ class Parameters:
         )
         self.translation_languages = definition.get("translation_languages", [])
         self.i18n_project = definition.get("i18n_project", self.project_slug)
+        self.weblate_url = definition.get(
+            "weblate_url", "https://hosted.weblate.org/api/"
+        )
         self.i18n_resource_name = definition.get(
             "i18n_resource_name", self.project_slug
         )

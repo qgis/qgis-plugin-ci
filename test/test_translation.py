@@ -3,16 +3,24 @@
 # standard library
 import logging
 import shutil
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 # 3rd party
 import yaml
 
 # project
+from qgispluginci import cli
+from qgispluginci.exceptions import TranslationTokenError
 from qgispluginci.parameters import Parameters
 from qgispluginci.translation import Translation
+from qgispluginci.translation_clients.baseclient import (
+    I18nPlatform,
+    platform_from_tokens,
+)
 
 # Tests
 from test.utils import remove_translation_files
@@ -213,6 +221,74 @@ class TestLocalTranslation(unittest.TestCase):
                     )
                     translation.set_ts_language(ts_file)
                     self.assertIn(after, ts_file.read_text())
+
+
+class TestTranslationTokens(unittest.TestCase):
+    """The translation platform, from the token given."""
+
+    def setUp(self):
+        self.parameters = Parameters.make_from(
+            path_to_config_file=Path("test/fixtures/.qgis-plugin-ci")
+        )
+
+    def test_platform_from_tokens(self):
+        self.assertEqual(
+            ("tx", I18nPlatform.Transifex), platform_from_tokens(transifex_token="tx")
+        )
+        self.assertEqual(
+            ("wl", I18nPlatform.Weblate), platform_from_tokens(weblate_token="wl")
+        )
+        # no token: only local files, the platform is not used
+        self.assertEqual((None, I18nPlatform.Transifex), platform_from_tokens())
+
+        with self.assertRaises(TranslationTokenError):
+            platform_from_tokens(transifex_token="tx", weblate_token="wl")
+        with self.assertRaises(TranslationTokenError):
+            platform_from_tokens(required=True)
+
+    def test_from_tokens(self):
+        """The client of the platform of the token is created."""
+        with (
+            mock.patch.object(Translation, "_create_transifex_client") as transifex,
+            mock.patch.object(Translation, "_create_weblate_client") as weblate,
+        ):
+            translation = Translation.from_tokens(self.parameters, weblate_token="wl")
+            weblate.assert_called_once_with("wl")
+            transifex.assert_not_called()
+            self.assertIs(weblate.return_value, translation.i18n_client)
+
+            weblate.reset_mock()
+            translation = Translation.from_tokens(
+                self.parameters, transifex_token="tx", create_project=False
+            )
+            transifex.assert_called_once_with("tx", False)
+            weblate.assert_not_called()
+            self.assertIs(transifex.return_value, translation.i18n_client)
+
+    def test_from_tokens_invalid(self):
+        """One token is required, not both."""
+        for tokens in ({}, {"transifex_token": "tx", "weblate_token": "wl"}):
+            with self.subTest(tokens=tokens), self.assertRaises(TranslationTokenError):
+                Translation.from_tokens(self.parameters, **tokens)
+
+    def test_cli_tokens_error(self):
+        """The CLI exits with a usage error, for both tokens or none."""
+        for arguments in (
+            ["push-translation"],
+            ["push-translation", "--transifex-token", "tx", "--weblate-token", "wl"],
+            ["release", "1.0.0", "--transifex-token", "tx", "--weblate-token", "wl"],
+        ):
+            with (
+                self.subTest(arguments=arguments),
+                mock.patch.object(sys, "argv", ["qgis-plugin-ci", *arguments]),
+                mock.patch("qgispluginci.cli.release") as release,
+                mock.patch.object(Translation, "push") as push,
+                self.assertRaises(SystemExit) as context,
+            ):
+                cli.cli()
+            self.assertEqual(2, context.exception.code)
+            release.assert_not_called()
+            push.assert_not_called()
 
 
 if __name__ == "__main__":

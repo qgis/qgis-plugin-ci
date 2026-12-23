@@ -34,5 +34,9 @@ class TranslationFailed(Exception):
     pass
 
 
+class TranslationTokenError(ValueError):
+    """No translation platform token, or tokens of both platforms."""
+
+
 class UncommitedChanges(Exception):
     pass

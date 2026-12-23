@@ -17,6 +17,7 @@ from qgispluginci.exceptions import GithubReleaseNotFound
 from qgispluginci.parameters import Parameters
 from qgispluginci.release import release
 from qgispluginci.translation import Translation
+from qgispluginci.translation_clients.baseclient import I18nPlatform
 from qgispluginci.utils import replace_in_file
 
 # Tests
@@ -57,11 +58,16 @@ class TestReleaseGithub(unittest.TestCase):
 
     @unittest.skipIf(can_skip_test_transifex(), "Missing tx_api_token")
     def test_release_with_transifex(self):
-        Translation(self.qgis_plugin_config_params, i18n_api_token=self.tx_api_token)
+        Translation(
+            self.qgis_plugin_config_params,
+            i18n_api_token=self.tx_api_token,
+            platform=I18nPlatform.Transifex,
+        )
         release(
             self.qgis_plugin_config_params,
             RELEASE_VERSION_TEST,
             i18n_api_token=self.tx_api_token,
+            i18n_platform=I18nPlatform.Transifex,
         )
 
     def test_release_upload_github(self):

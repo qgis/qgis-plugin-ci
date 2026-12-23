@@ -11,6 +11,7 @@ import yaml
 # project
 from qgispluginci.parameters import Parameters
 from qgispluginci.translation import Translation
+from qgispluginci.translation_clients.baseclient import I18nPlatform
 
 # Tests
 from .utils import can_skip_test_transifex, remove_translation_files
@@ -37,7 +38,11 @@ class TestTranslation(unittest.TestCase):
 
     def setUp(self):
         """Initialize the next test method (run before every test method)"""
-        self.t = Translation(self.parameters, i18n_api_token=self.tx_api_token)
+        self.t = Translation(
+            self.parameters,
+            i18n_api_token=self.tx_api_token,
+            platform=I18nPlatform.Transifex,
+        )
 
     def tearDown(self):
         remove_translation_files(self.parameters)
@@ -54,12 +59,20 @@ class TestTranslation(unittest.TestCase):
         Translation initialized from setUp, so we 'fake' a new test
         by tearing it down
         """
-        self.t = Translation(self.parameters, i18n_api_token=self.tx_api_token)
+        self.t = Translation(
+            self.parameters,
+            i18n_api_token=self.tx_api_token,
+            platform=I18nPlatform.Transifex,
+        )
         self.t.i18n_client.delete_project()
         self.assertFalse(
             self.t.i18n_client.project_exists(self.parameters.project_slug)
         )
-        self.t = Translation(self.parameters, i18n_api_token=self.tx_api_token)
+        self.t = Translation(
+            self.parameters,
+            i18n_api_token=self.tx_api_token,
+            platform=I18nPlatform.Transifex,
+        )
         self.assertTrue(self.t.i18n_client.project_exists(self.parameters.project_slug))
         self.assertEqual(len(self.t.i18n_client.list_resources()), 1)
 

@@ -8,7 +8,13 @@ from qgispluginci.exceptions import (
     TranslationFailed,
 )
 from qgispluginci.parameters import Parameters
-from qgispluginci.translation_clients.baseclient import TranslationConfig
+from qgispluginci.translation_clients.baseclient import (
+    DEFAULT_PLATFORM,
+    BaseClient,
+    I18nPlatform,
+    TranslationConfig,
+    platform_from_tokens,
+)
 
 
 # GLOBALS
@@ -21,6 +27,7 @@ class Translation:
         parameters: Parameters,
         i18n_api_token: str | None = None,
         create_project: bool = True,
+        platform: I18nPlatform = DEFAULT_PLATFORM,
     ):
         """
         Parameters
@@ -28,20 +35,24 @@ class Translation:
         parameters:
 
         i18n_api_token:
-            Transifex API token.
-            If given, Transifex is used to push and pull the TS files.
+            API token of the translation platform.
+            If given, the platform is used to push and pull the TS files.
             Without any token, only local TS and QM files can be handled.
 
         create_project:
-            if True, it will create the project, resource and language on Transifex
+            if True, it will create the project, resource and language on Transifex.
+            Not used with Weblate.
+
+        platform:
+            The translation platform of the token.
 
         """
         self.parameters = parameters
 
-        tx = self.parameters.i18n_resource_name
+        resource_name = self.parameters.i18n_resource_name
         lang = self.parameters.translation_source_language
         self.i18n_folder = self.parameters.i18n_path
-        self.ts_file = str(self.i18n_folder / f"{tx}_{lang}.ts")
+        self.ts_file = f"{self.i18n_folder}/{resource_name}_{lang}.ts"
 
         self.i18n_client = None
 
@@ -49,15 +60,45 @@ class Translation:
             # Only local TS and QM files are handled
             return
 
-        tx_config = TranslationConfig(
-            api_token=i18n_api_token,
-            organization_name=parameters.transifex_organization,
-            project_slug=parameters.i18n_project,
-            repository_url=parameters.repository_url,
-            source_language_code=parameters.translation_source_language,
-            resource_file_path=self.ts_file,
-            resource_slug=self.parameters.i18n_resource_name,
+        # ValueError for an unknown platform
+        platform = I18nPlatform(platform)
+        if platform == I18nPlatform.Transifex:
+            self.i18n_client = self._create_transifex_client(
+                i18n_api_token, create_project
+            )
+        elif platform == I18nPlatform.Weblate:
+            self.i18n_client = self._create_weblate_client(i18n_api_token)
+
+    @classmethod
+    def from_tokens(
+        cls,
+        parameters: Parameters,
+        transifex_token: str | None = None,
+        weblate_token: str | None = None,
+        create_project: bool = True,
+    ) -> "Translation":
+        """Translation with the client of the platform of the token given.
+
+        One token is required, Transifex or Weblate.
+
+        Raises
+        ------
+        TranslationTokenError
+            If both tokens are given, or none.
+        """
+        token, platform = platform_from_tokens(
+            transifex_token, weblate_token, required=True
         )
+        return cls(
+            parameters,
+            i18n_api_token=token,
+            create_project=create_project,
+            platform=platform,
+        )
+
+    def _create_transifex_client(
+        self, api_token: str, create_project: bool
+    ) -> BaseClient:
         try:
             from qgispluginci.translation_clients.transifex import TransifexClient
         except ImportError as exc:
@@ -66,9 +107,40 @@ class Translation:
                 "Install them with: pip install 'qgis-plugin-ci[transifex]'"
             ) from exc
 
-        self.i18n_client = TransifexClient(
-            tx_config, self.update_strings, create_project
+        config = TranslationConfig(
+            api_token=api_token,
+            organization_name=self.parameters.transifex_organization,
+            project_slug=self.parameters.i18n_project,
+            repository_url=self.parameters.repository_url,
+            source_language_code=self.parameters.translation_source_language,
+            resource_file_path=self.ts_file,
+            resource_slug=self.parameters.i18n_resource_name,
         )
+        return TransifexClient(config, self.update_strings, create_project)
+
+    def _create_weblate_client(self, api_token: str) -> BaseClient:
+        try:
+            from qgispluginci.translation_clients.weblate import WeblateClient
+        except ImportError as exc:
+            raise ImportError(
+                "The Weblate support is optional and its dependencies are not installed. "
+                "Install them with: pip install 'qgis-plugin-ci[weblate]'"
+            ) from exc
+
+        # "project/component", like wlc. Without a component, the project slug is used.
+        project, _, component = self.parameters.i18n_project.partition("/")
+        config = TranslationConfig(
+            api_token=api_token,
+            api_url=self.parameters.weblate_url,
+            organization_name="",
+            project_slug=project,
+            repository_url=self.parameters.repository_url,
+            source_language_code=self.parameters.translation_source_language,
+            resource_file_path=self.ts_file,
+            resource_slug=component or project,
+        )
+        # Weblate projects and components are not created by qgis-plugin-ci
+        return WeblateClient(config, self.update_strings, create_project=False)
 
     def _language_ts_files(self) -> list[str]:
         """
@@ -221,9 +293,17 @@ class Translation:
         for lang in self.parameters.translation_languages:
             if lang not in existing_langs:
                 logger.debug(f"Creating missing language: {lang}")
-                self.i18n_client.create_language(
-                    language_code=lang,
-                )
+                try:
+                    self.i18n_client.create_language(
+                        language_code=lang,
+                    )
+                except NotImplementedError:
+                    # Weblate: languages are added on the platform
+                    logger.warning(
+                        f"Language '{lang}' not found on the translation platform, "
+                        "add it there to pull it."
+                    )
+                    continue
                 existing_langs.append(lang)
         for lang in existing_langs:
             ts_file = str(

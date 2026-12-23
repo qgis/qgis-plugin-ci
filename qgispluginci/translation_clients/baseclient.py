@@ -1,18 +1,64 @@
 from collections.abc import Callable
+from enum import StrEnum
 from typing import NamedTuple
+
+from qgispluginci.exceptions import TranslationTokenError
+
+
+class I18nPlatform(StrEnum):
+    """The translation platforms, the value is the name used in the code and CLI."""
+
+    Transifex = "transifex"
+    Weblate = "weblate"
+
+
+DEFAULT_PLATFORM = I18nPlatform.Weblate
+
+
+def platform_from_tokens(
+    transifex_token: str | None = None,
+    weblate_token: str | None = None,
+    required: bool = False,
+) -> tuple[str | None, I18nPlatform]:
+    """The token and the translation platform, from the token given.
+
+    Weblate is used if its token is given, otherwise Transifex.
+
+    Raises
+    ------
+    TranslationTokenError
+        If both tokens are given, or if none is given while ``required``.
+    """
+    if transifex_token and weblate_token:
+        raise TranslationTokenError(
+            "give either the Transifex token or the Weblate token, not both"
+        )
+
+    if weblate_token:
+        return weblate_token, I18nPlatform.Weblate
+
+    if required and not transifex_token:
+        raise TranslationTokenError(
+            "give either the Transifex token or the Weblate token"
+        )
+
+    return transifex_token, I18nPlatform.Transifex
 
 
 class TranslationConfig(NamedTuple):
     api_token: str
-    organization_name: str
     project_slug: str
     resource_file_path: str
     resource_slug: str
-    private: bool = False
+    source_language_code: str = "en"
+    # Transifex only
+    organization_name: str = ""
     project_name: str | None = None
     i18n_type: str = "QT"
     repository_url: str | None = None
-    source_language_code: str = "en"
+    private: bool = False
+    # Weblate only
+    api_url: str | None = None
 
 
 class BaseClient:
